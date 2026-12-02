@@ -249,13 +249,15 @@ code{font-family:var(--f-mono);font-size:.92em;background:var(--panel2);padding:
 .ed-video{position:fixed;inset:0;z-index:300;background:#000;display:grid;place-items:center}
 .ed-video video{width:100%;height:100%;object-fit:contain}
 .ed-video .btn{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));background:rgb(20 16 56 / .85);color:#fff;border-color:#fff;font-size:16px;padding:8px 18px}
+.pv-tag{display:inline-block;vertical-align:middle;font:13px/1 var(--f-display);color:#fff;background:#b06bff;border-radius:4px;padding:4px 8px;text-shadow:none;margin-left:6px}
+.stg.locked{opacity:.5}
 </style>
 </head>
 <body>
 
 
 <header class="top">
-  <h1 class="logo">さんちゃん Go 2<small>バグ大王の逆襲　HTML・CSS・JavaScript ステージ攻略ゲーム</small></h1>
+  <h1 class="logo">さんちゃん Go 2 <span class="pv-tag" id="previewTag" hidden>先行プレイ版</span><small>バグ大王の逆襲　HTML・CSS・JavaScript ステージ攻略ゲーム</small></h1>
   <nav class="stages" id="stages" aria-label="ステージ選択"></nav>
   <div class="score"><span>宝石 <b id="gemTotal">0</b>/6</span><span>合計ベスト <b id="totalBest">--</b></span></div>
 </header>
@@ -361,6 +363,15 @@ code{font-family:var(--f-mono);font-size:.92em;background:var(--panel2);padding:
 <div class="ed-video" id="edVideo" hidden>
   <video id="edv" playsinline preload="none" aria-label="さんちゃん Go 2 エンディング"></video>
   <button class="btn" id="edSkip">スキップ ▶▶</button>
+</div>
+
+<div class="ending" id="denied" hidden role="dialog" aria-modal="true" aria-labelledby="deniedTitle">
+  <div class="end-card" style="border-color:#b06bff">
+    <h2 id="deniedTitle" style="color:#b06bff;font-size:30px">先行プレイ券が<br>見つからない……</h2>
+    <p>バグ大王「ふん。わしの世界に入れるのは、宝石を6つ集めた者だけだ」</p>
+    <p>前編「さんちゃん Go」で宝石を6個集めると、先行プレイ券が手に入ります。</p>
+    <p class="credit" style="margin-top:12px">© Irie Kanji</p>
+  </div>
 </div>
 <script>
 (() => {
@@ -671,7 +682,13 @@ const ta=$('ta'), hl=$('hl'), toastEl=$('toast');
 const userStyle = document.createElement('style'); document.head.appendChild(userStyle);
 const SCOPE_OK = typeof CSSScopeRule !== 'undefined';
 
+/* 先行プレイ版：#preview で開くと ST1〜3 だけ遊べる（前編で宝石6個の人向け） */
+const PREVIEW=location.hash==='#preview';
+let previewDenied=false;
+if(PREVIEW){ try{ const g1=JSON.parse(localStorage.getItem('code-de-susume-v9')); if(g1&&g1.gems&&Object.values(g1.gems).filter(Boolean).length<6) previewDenied=true; }catch(e){} }
+const LOCKED=i=>PREVIEW&&i>=3;
 let cur = Math.min(Math.max(+save.cur||0,0),STAGES.length-1);
+if(LOCKED(cur)) cur=0;
 let tab = 'html';
 let code = { html:'', css:'', js:'' };
 
@@ -1402,9 +1419,10 @@ function finish(){
   $('clearBest').innerHTML=isNew?'<span class="new">ベスト記録 更新！</span>':'ベスト '+fmt(prev);
   $('clearGem').textContent=save.gems[cur]?'◆ このステージの宝石：ゲット済み':'◇ このステージの宝石は、まだどこかにある…';
   $('clearMsg').textContent=bossWin?'HTML・CSS・JavaScript、全部の力でつかんだ勝利だ。　© Irie Kanji'
+    :PREVIEW&&cur===2?'先行プレイはここまで！ 続きは授業で。バグ大王が待っている……'
     :cur===4?'次はいよいよ、バグ大王との対決だ！'
     :'コードを工夫すると、もっとタイムを縮められるかも？';
-  $('nextBtn').hidden=cur>=STAGES.length-1;
+  $('nextBtn').hidden=cur>=STAGES.length-1||LOCKED(cur+1);
   $('clearBox').hidden=false;
   $('nextBtn').hidden ? $('againBtn').focus() : $('nextBtn').focus();
   if(bossWin) setTimeout(playEnding,900);
@@ -1441,7 +1459,7 @@ function totalBest(){ const v=STAGES.map((_,i)=>save.best[i]).filter(x=>x!=null)
 function renderStages(){
   $('stages').innerHTML=STAGES.map((s,i)=>{
     const b=save.best[i];
-    return `${i===0?'<span class="hr">きほん</span>':i===3?'<span class="hr">おうよう</span>':i===BOSS?'<span class="hr">ボス</span>':''}<button class="stg${i===cur?' on':''}${b!=null?' cleared':''}${s.boss?' boss':''}" data-i="${i}" aria-label="ステージ${i+1} ${s.name}">ST${i+1}<span>${b!=null?'✓ '+b.toFixed(1)+'s':'未クリア'}${save.gems[i]?' ◆':''}</span></button>`;
+    return `${i===0?'<span class="hr">きほん</span>':i===3?'<span class="hr">おうよう</span>':i===BOSS?'<span class="hr">ボス</span>':''}<button class="stg${i===cur?' on':''}${b!=null?' cleared':''}${s.boss?' boss':''}${LOCKED(i)?' locked':''}" data-i="${i}" aria-label="ステージ${i+1} ${s.name}${LOCKED(i)?'（授業で解放）':''}">ST${i+1}<span>${LOCKED(i)?'🔒 授業で':b!=null?'✓ '+b.toFixed(1)+'s':'未クリア'}${save.gems[i]?' ◆':''}</span></button>`;
   }).join('');
   $('gemTotal').textContent=gemCount();
   $('totalBest').textContent=totalBest();
@@ -1449,6 +1467,7 @@ function renderStages(){
 $('stages').addEventListener('click',e=>{ const b=e.target.closest('.stg'); if(b) loadStage(+b.dataset.i); });
 const defCode=i=>({ html:STAGES[i].html, css:STAGES[i].css, js:STAGES[i].js||PLAYER_JS });
 function loadStage(i){
+  if(LOCKED(i)){ toast('先行プレイ版はステージ3まで。続きは授業で！',3000,true); return; }
   if(cur!==i){ code[tab]=ta.value; save.codes[cur]={...code}; }
   cur=i; save.cur=i;
   const c=save.codes[i];
@@ -1496,6 +1515,10 @@ if(Object.keys(save.best).length||Object.keys(save.codes).length) $('contBtn').h
 $('startBtn').focus();
 
 /* ---------- 開始 ---------- */
+if(PREVIEW){
+  $('previewTag').hidden=false;
+  if(previewDenied){ $('denied').hidden=false; $('start').hidden=true; }
+}
 fit(); loadStage(cur); requestAnimationFrame(loop);
 })();
 </script>
