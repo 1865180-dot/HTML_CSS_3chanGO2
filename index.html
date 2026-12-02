@@ -322,7 +322,7 @@ code{font-family:var(--f-mono);font-size:.92em;background:var(--panel2);padding:
       <span style="font-size:12px;color:var(--muted)">Ctrl + Enter でも反映できます</span>
     </div>
     <div class="lint" id="lint" hidden aria-live="polite"></div>
-    <p class="credit">© Irie Kanji</p>
+    <div class="actions" style="justify-content:space-between"><p class="credit">© Irie Kanji</p><button class="btn warn" id="wipeBtn" type="button" style="font-size:12px;padding:4px 10px">記録をすべて消す（初期化）</button></div>
   </section>
 </div>
 
@@ -674,6 +674,15 @@ let save = { codes:{}, best:{}, gems:{}, cur:0, cp:{} };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.codes) save = Object.assign(save, s); } catch(e) {}
 if(!save.cp) save.cp={};
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch(e) {} };
+/* 記録をすべて消す（先生の模範プレイ用）。2回おすと消えて、最初の状態で読みこみ直す */
+let wiping=false, wipeArm=0;
+document.getElementById('wipeBtn').addEventListener('click',()=>{
+  const b=document.getElementById('wipeBtn');
+  if(Date.now()-wipeArm>4000){ wipeArm=Date.now(); b.textContent='もう一度おすと、宝石・タイム・コードがすべて消えます'; setTimeout(()=>{ if(!wiping) b.textContent='記録をすべて消す（初期化）'; },4000); return; }
+  wiping=true; save=null;
+  try{ localStorage.removeItem(KEY); }catch(e){}
+  location.reload();
+});
 
 /* ---------- 要素 ---------- */
 const $ = id => document.getElementById(id);
